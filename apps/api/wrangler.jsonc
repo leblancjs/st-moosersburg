@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "st-moosersburg",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // One Worker serves the built app and the API from the same address.
+  "assets": { "directory": "../web/build", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  // Before the first deployment: `wrangler d1 create st-moosersburg`, then add its "database_id" here. See the README.
+  "d1_databases": [{ "binding": "DB", "database_name": "st-moosersburg", "migrations_dir": "migrations" }],
+  // Overdue turns, reminders, and tables that keep going.
+  "triggers": { "crons": ["* * * * *"] }
+  // To send sign-in codes for real (needs the paid Workers plan and a verified domain):
+  // "send_email": [{ "name": "EMAIL" }], "vars": { "MAIL_FROM": "moose@your-domain" }
+}

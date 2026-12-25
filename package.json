@@ -1,18 +1,24 @@
 {
   "name": "st-moosersburg",
-  "version": "0.1.0",
   "private": true,
-  "dependencies": {
-    "react": "^16.5.0",
-    "react-dom": "^16.5.0",
-    "react-redux": "^5.0.7",
-    "react-scripts": "1.1.5",
-    "redux": "^4.0.0"
+  "type": "module",
+  "engines": {
+    "node": ">=22"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test --env=jsdom",
-    "eject": "react-scripts eject"
+    "serve": "node scripts/serve.mjs",
+    "dev": "node scripts/serve.mjs --dev",
+    "build": "pnpm --filter @moose/web build",
+    "check": "pnpm -r --parallel check",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "balance": "node packages/game/scripts/balance.ts",
+    "deploy": "pnpm build && pnpm --filter @moose/api run deploy"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^26.6.12",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }
