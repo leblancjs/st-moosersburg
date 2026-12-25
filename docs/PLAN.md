@@ -19,11 +19,13 @@ Status: proposal. Nothing here is built yet except the prototype in `prototype/`
 
 The Go code had rubles, points, a hand, resale values and coloured stones as phases. That reads as a moose version of the board game *Saint Petersburg*, so I kept the spirit: build an engine of workers, buildings and nobles. I changed the structure so it works when friends play hours apart.
 
-- 2 to 4 players, 6 seasons. Everyone gets **exactly 12 turns**, so a game always ends.
+- 2 to 4 players, 6 seasons. Everyone gets **exactly 12 turns**.
 - A turn is **two actions**: buy a card, put one up your sleeve, or play one from your sleeve.
 - After two rounds comes **payday**: every card you own pays rubles, prestige or both.
 - Four kinds of card: Help (rubles), Estates (prestige), Nobles (both, plus 3 for each different one), Promotions (replace a card, pay the difference).
 - Unsold cards get cheaper each season.
+
+**Why 12.** It is a pacing choice, not a requirement. The original also ends, but it has you buy one card at a time through four phases each season, and each phase lasts until everyone passes. Over six seasons that is 24 phases, so at least 24 passes each plus every purchase: the game comes back to you 30 times or more. Here it comes back 12 times. The cost is tension, since you react to a pair of actions instead of each one.
 
 At a day per turn, the worst case for four players is 48 days. At a few turns a day each, it is two to four days. That gap is why reminders and butlers matter.
 
@@ -37,7 +39,7 @@ At a day per turn, the worst case for four players is 48 days. At a few turns a 
 |---|---|---|
 | Screens | Svelte 5 with SvelteKit, built as static files | Same as Santracas. |
 | Game tool | None | It is cards, menus and text. A canvas engine such as Phaser or Pixi would cost us text, accessibility and a small download, and give little back. |
-| Moose | SVG drawn from parameters, moved with CSS | Already proven in the prototype: 30 cards and every avatar from one small file, no images. |
+| Moose | Pen sketches drawn by code as SVG, moved with CSS | Already proven in the prototype: 30 cards and every avatar from one file, no images. Two misdrawn versions alternate, so the lines wobble. |
 | API | Hono on Cloudflare Workers | As asked. Typed client shared with the app. |
 | Database | D1 with Drizzle | As asked. Schema and migrations in TypeScript. |
 | Accounts | Better Auth: email code, passkey, guest | No passwords. A guest can later add an email and keep everything. |
@@ -53,7 +55,7 @@ If Santracas already uses something else for one of these, Santracas wins.
 apps/web          Svelte app, service worker, screens
 apps/api          Hono Worker, scheduled jobs, serves the built web app
 packages/game     Rules, cards, butler. No dependencies, no clock, no randomness of its own
-packages/moose    The portrait painter
+packages/moose    The bad sketch artist
 packages/db       Drizzle schema and migrations
 packages/shared   Request and response shapes
 prototype/        This prototype, kept as the visual reference until step 6
@@ -129,7 +131,7 @@ Each step is one pull request, or a few small ones.
 
 ## Decisions
 
-1. **Rules:** the 12-turn version in the prototype (default), or closer to the original with its separate phases, which means many more and smaller turns.
+1. **Rules:** the 12-turn version in the prototype (default), or smaller turns closer to the original: more tension, 30 or more trips back to the app, and automatic passes for anyone who can't afford a card. A third way is to offer the smaller turns only for live games.
 2. **Email:** Cloudflare's paid Workers plan (default, everything in one place), or an outside provider's free tier.
 3. **Guests:** friends can play from a link without an account (default), or everyone signs up first.
-4. **Ugliness:** the prototype's level (default), or uglier. The painter goes much further if you want.
+4. **Look:** black pen on white paper, badly drawn, with one yellow highlighter that only means "your turn" (default). Say what still feels too clean.
