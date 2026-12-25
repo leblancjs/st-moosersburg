@@ -25,6 +25,8 @@ export const newGameSchema = z.object({ name: z.string().trim().min(1).max(28), 
 export const soloSchema = z.object({ bots: z.number().int().min(1).max(3), level, mode });
 const id = z.string().min(1).max(40);
 export const moveSchema = z.object({ v: z.number().int().min(0), move: z.discriminatedUnion('do', [z.object({ do: z.literal('buy'), key: id, over: id.optional() }), z.object({ do: z.literal('keep'), key: id }), z.object({ do: z.literal('play'), id, over: id.optional() }), z.object({ do: z.literal('end') })]) });
+export const PASSWORD = { min: 8, max: 128 };
+export const passwordSchema = z.object({ current: z.string().max(PASSWORD.max).optional(), password: z.string().min(PASSWORD.min, `At least ${PASSWORD.min} characters.`).max(PASSWORD.max, 'Too long. Calm down.') });
 export const joinSchema = z.object({ code: z.string().trim().toUpperCase().max(12) });
 export const pushSchema = z.object({ endpoint: z.url({ protocol: /^https$/ }).max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) });
 export type NewGame = z.infer<typeof newGameSchema>;
@@ -32,7 +34,7 @@ export type Solo = z.infer<typeof soloSchema>;
 
 export type Portrait = z.infer<typeof portrait>;
 export interface Person { name: string; title: string; portrait: Portrait }
-export interface Me extends Person { id: string; email: string | null; guest: boolean; drawn: boolean; friendCode: string; prefs: Prefs }
+export interface Me extends Person { id: string; email: string | null; guest: boolean; hasPassword: boolean; drawn: boolean; friendCode: string; prefs: Prefs }
 export interface SeatInfo extends Person { bot: Level | null; userId: string | null }
 export interface GameSummary { id: string; name: string; code: string; status: 'lobby' | 'active' | 'done'; seats: SeatInfo[]; you: number; season: number; of: number; now: number | null; deadline: number | null; winner: number | null; margin: number; updatedAt: number }
 /** One thing that happened, and the table right after it. */
@@ -45,4 +47,4 @@ export interface GameDetail extends GameSummary {
 export interface Friend extends Person { id: string; seenAt: number }
 export interface Home { games: GameSummary[]; invites: { id: string; code: string; name: string; from: string }[] }
 export interface InvitePreview { name: string; host: Person; seats: Person[]; size: number; mode: Mode; pace: Pace; open: boolean; member: boolean; id: string }
-export interface Config { pushKey: string | null; email: boolean; showCodes: boolean }
+export interface Config { pushKey: string | null; email: boolean }

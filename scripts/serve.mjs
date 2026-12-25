@@ -7,6 +7,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes, webcrypto } from 'node:crypto';
+import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), api = `${root}apps/api`, web = `${root}apps/web`;
@@ -22,13 +23,27 @@ const vars = `${api}/.dev.vars`;
 if (!existsSync(vars)) {
   const k = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
   const pub = Buffer.from(await webcrypto.subtle.exportKey('raw', k.publicKey)).toString('base64url'), priv = (await webcrypto.subtle.exportKey('jwk', k.privateKey)).d;
-  writeFileSync(vars, `BETTER_AUTH_SECRET=${randomBytes(32).toString('hex')}\nVAPID_PUBLIC_KEY=${pub}\nVAPID_PRIVATE_KEY=${priv}\n# There is no email locally, so sign-in codes show on screen.\nSHOW_CODES=true\n`, { mode: 0o600 });
+  writeFileSync(vars, `BETTER_AUTH_SECRET=${randomBytes(32).toString('hex')}\nVAPID_PUBLIC_KEY=${pub}\nVAPID_PRIVATE_KEY=${priv}\n`, { mode: 0o600 });
   console.log('Made local secrets in apps/api/.dev.vars');
 }
 
+/* Email lands in Mailpit. Uses the one already running, if there is one. */
+const mail = { host: process.env.SMTP_HOST ?? '127.0.0.1', port: process.env.SMTP_PORT ?? '1025', ui: process.env.MAILPIT_UI ?? 'http://localhost:8025' };
+const listening = (host, p) => new Promise((yes) => { const s = connect({ host, port: Number(p), timeout: 1000 }); const end = (v) => { s.destroy(); yes(v); }; s.on('connect', () => end(true)).on('error', () => end(false)).on('timeout', () => end(false)); });
+async function mailpit() {
+  if (await listening(mail.host, mail.port)) return true;
+  const has = (cmd, ...a) => spawnSync(cmd, a, { stdio: 'ignore' }).status === 0;
+  if (has('mailpit', '--help')) start('mailpit', ['--smtp', `127.0.0.1:${mail.port}`, '--listen', new URL(mail.ui).host.replace('localhost', '127.0.0.1')], { stdio: 'ignore' });
+  else if (has('docker', 'info')) start('docker', ['run', '--rm', '-p', `127.0.0.1:${mail.port}:1025`, '-p', `127.0.0.1:${new URL(mail.ui).port}:8025`, 'axllent/mailpit'], { stdio: 'ignore' });
+  else return false;
+  for (let i = 0; i < 60; i++) { if (await listening(mail.host, mail.port)) return true; await new Promise((r) => setTimeout(r, 500)); }
+  return false;
+}
+const mailReady = await mailpit();
+
 if (!args.includes('--no-build')) must('pnpm', ['--filter', '@moose/web', 'build'], { cwd: root });
 must('pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'DB', '--local'], { cwd: api, env: { ...process.env, CI: '1' } });
-start('pnpm', ['exec', 'wrangler', 'dev', '--port', port, '--ip', '127.0.0.1', '--show-interactive-dev-session=false', '--log-level', 'warn'], { cwd: api, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } }).on('exit', (c) => stop(c ?? 1));
+start('pnpm', ['exec', 'wrangler', 'dev', '--port', port, '--ip', '127.0.0.1', '--show-interactive-dev-session=false', '--log-level', 'warn', '--var', 'LOCAL:true', '--var', `SMTP_HOST:${mail.host}`, '--var', `SMTP_PORT:${mail.port}`, '--var', 'MAIL_FROM:moose@moosersburg.test'], { cwd: api, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } }).on('exit', (c) => stop(c ?? 1));
 
 const here = `http://localhost:${port}`;
 for (let i = 0; ; i++) {
@@ -41,6 +56,7 @@ setInterval(() => { fetch(`${here}/cdn-cgi/local/scheduled`).catch(() => {}); },
 if (dev) start('pnpm', ['--filter', '@moose/web', 'dev'], { cwd: root });
 
 console.log(`\n  On this computer:  ${dev ? 'see the Vite address below' : here}`);
+console.log(`  Emails:            ${mailReady ? mail.ui : 'nowhere to go. Install Mailpit (brew install mailpit) or start Docker, then run this again. Guests can still play.'}`);
 if (!args.includes('--local')) tailscale();
 console.log('  Stop with Ctrl+C.\n');
 

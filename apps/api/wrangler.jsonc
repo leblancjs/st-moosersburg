@@ -10,7 +10,9 @@
   // Before the first deployment: `wrangler d1 create st-moosersburg`, then add its "database_id" here. See the README.
   "d1_databases": [{ "binding": "DB", "database_name": "st-moosersburg", "migrations_dir": "migrations" }],
   // Overdue turns, reminders, and tables that keep going.
-  "triggers": { "crons": ["* * * * *"] }
-  // To send sign-in codes for real (needs the paid Workers plan and a verified domain):
-  // "send_email": [{ "name": "EMAIL" }], "vars": { "MAIL_FROM": "moose@your-domain" }
+  "triggers": { "crons": ["* * * * *"] },
+  // Sign-in and reset codes. Needs the paid Workers plan and a domain set up under Email Sending.
+  // Then set MAIL_FROM to an address on that domain. While it is empty, only guests can play.
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": { "MAIL_FROM": "" }
 }

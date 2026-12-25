@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { codeFor } from './mail.ts';
 
 const watch = (page: Page) => { const bad: string[] = []; page.on('pageerror', (e) => bad.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/ 401 /.test(m.text())) bad.push(m.text()); }); return bad; };
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -6,10 +7,12 @@ const fits = async (page: Page) => expect(await page.evaluate(() => document.doc
 test('sign up, draw a moose, and beat the computer (or not)', async ({ page }) => {
   const bad = watch(page);
   await page.goto('/'); await fits(page);
-  await page.getByRole('link', { name: 'ok let me in' }).click();
+  const email = `jo-${Date.now()}@example.com`;
+  await page.getByRole('link', { name: 'ok let me in' }).click(); await page.getByRole('button', { name: 'I’m new here' }).click();
   await page.getByLabel('Email').fill('nope'); await page.getByRole('button', { name: 'Send me a code' }).click(); await expect(page.getByRole('alert')).toContainText('Enter an email');
-  await page.getByLabel('Email').fill(`jo${Date.now()}@example.com`); await page.getByRole('button', { name: 'Send me a code' }).click();
-  await page.getByLabel('Six-digit code').fill((await page.locator('.demo b').textContent())!); await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Email').fill(email); await page.getByRole('button', { name: 'Send me a code' }).click();
+  await page.getByLabel('Six-digit code').fill(await codeFor(email)); await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('New password').fill('hay for days'); await fits(page); await page.getByRole('button', { name: 'Save it' }).click();
   await page.getByRole('button', { name: 'Make it worse' }).click(); await page.getByLabel('Name').fill('Jo'); await fits(page);
   await page.getByRole('button', { name: 'It’s perfect' }).click();
   await page.getByRole('link', { name: 'Not now' }).click(); await expect(page.getByRole('heading', { name: 'sup, Jo' })).toBeVisible();
@@ -29,6 +32,18 @@ test('sign up, draw a moose, and beat the computer (or not)', async ({ page }) =
   await over.click(); await expect(page.getByLabel('Market')).toBeVisible();
   for (const to of ['/home', '/gallery', '/friends', '/you', '/rules', '/new', '/alerts']) { await page.goto(to); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await fits(page); }
   expect(bad).toEqual([]);
+});
+
+test('forget a password and get back in', async ({ page }) => {
+  const email = `oops-${Date.now()}@example.com`;
+  await page.goto('/signin?new'); await page.getByLabel('Email').fill(email); await page.getByRole('button', { name: 'Send me a code' }).click();
+  await page.getByLabel('Six-digit code').fill(await codeFor(email)); await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('New password').fill('first password'); await page.getByRole('button', { name: 'Save it' }).click(); await page.getByLabel('Name').fill('Oops'); await page.getByRole('button', { name: 'It’s perfect' }).click(); await page.getByRole('link', { name: 'Not now' }).click();
+  await page.getByRole('link', { name: 'You', exact: true }).click(); await page.getByRole('button', { name: 'Sign out' }).click(); await page.getByRole('link', { name: 'ok let me in' }).click();
+  await page.getByLabel('Email').fill(email); await page.getByLabel('Password', { exact: true }).fill('no idea'); await page.getByRole('button', { name: 'Sign in' }).click(); await expect(page.getByRole('alert')).toContainText(/password/i);
+  await page.getByRole('button', { name: 'Forgot my password' }).click(); await expect(page.getByLabel('Email')).toHaveValue(email); await page.getByRole('button', { name: 'Send me a reset code' }).click();
+  await page.getByLabel('Six-digit code').fill(await codeFor(email, 2)); await page.getByLabel('New password').fill('second password'); await fits(page); await page.getByRole('button', { name: 'Save it and let me in' }).click();
+  await expect(page.getByRole('heading', { name: 'sup, Oops' })).toBeVisible();
 });
 
 test('invite a friend by link and trade turns live', async ({ page, browser }) => {
