@@ -8,6 +8,6 @@
   const line = $derived(
     g.status === 'lobby' ? `Lobby, ${count(g.seats.length, 'moose', 'moose')} so far`
     : g.status === 'done' ? `${g.winner === g.you ? 'You' : g.seats[g.winner!]?.name} won by ${g.margin}`
-    : mine ? `Season ${g.season} of ${g.of}${left}` : `Waiting for ${g.seats[g.now!]?.name}${left}`);
+    : mine ? `${g.of ? `Season ${g.season} of ${g.of}` : `Round ${g.season}`}${left}` : `Waiting for ${g.seats[g.now!]?.name}${left}`);
 </script>
 <a class={["game", { mine }]} href="/g/{g.id}"><span class="heads">{#each (others.length ? others : g.seats).slice(0, 3) as s, i (i)}<Avatar portrait={s.portrait} still />{/each}</span><span><b>{g.name}</b><br /><span class={{ mute: !mine }}>{line}</span></span></a>

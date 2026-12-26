@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
 import { expect, request, test, type APIRequestContext } from '@playwright/test';
+import { sql } from './sql.ts';
 import { codeFor, mails } from './mail.ts';
 import type { GameDetail } from '../packages/shared/src/index.ts';
 
@@ -109,13 +109,12 @@ test('leaving hands your seat to a butler, and the game goes on', async () => {
   expect((await down.delete('/api/me')).ok()).toBe(true); expect((await down.get('/api/me')).status()).toBe(401);
 });
 
-for (const mode of ['paced', 'bitty']) test(`computers finish a ${mode} game on their own turns`, async () => {
+for (const mode of ['paced', 'bitty', 'og']) test(`computers finish a ${mode} game on their own turns`, async () => {
   const c = await guest('Solo'), { id } = await (await post(c, '/games/solo', { bots: 3, level: 'random', mode })).json();
-  for (let i = 0; ; i++) { const d = await get(c, `/games/${id}`); if (d.status === 'done') break; expect(d.now).toBe(d.you); expect(i).toBeLessThan(60); expect((await post(c, `/games/${id}/move`, { v: d.v, move: { do: 'end' } })).ok()).toBe(true); }
+  for (let i = 0; ; i++) { const d = await get(c, `/games/${id}`); if (d.status === 'done') break; expect(d.now).toBe(d.you); expect(i).toBeLessThan(mode === 'og' ? 400 : 60); expect((await post(c, `/games/${id}/move`, { v: d.v, move: { do: 'end' } })).ok()).toBe(true); }
 });
 
 test('the butler steps in when time runs out, and the table deals itself again', async () => {
-  const sql = (q: string) => execFileSync('../../node_modules/.bin/wrangler', ['d1', 'execute', 'DB', '--local', '--command', q], { cwd: 'apps/api', env: { ...process.env, CI: '1' } });
   const minute = async () => { const c = await request.newContext(); expect((await c.get(`${baseURL}/cdn-cgi/local/scheduled`)).ok()).toBe(true); };
   const { a, id } = await duel(), before = await get(a, `/games/${id}`), other = await get<{ games: { id: string; now: number }[] }>(a, '/games');
   expect(before.deadline).toBeGreaterThan(Date.now()); expect(other.games[0]!.now).toBe(before.now);

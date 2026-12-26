@@ -11,7 +11,7 @@ export interface Art {
 export interface PaintOptions { /** White paper behind the drawing. */ frame?: boolean; /** One take only, no movement. */ still?: boolean }
 
 export const drawArt = (art: Art, o: PaintOptions = {}): string => paint(art, o);
-export const drawCard = (id: string, o: PaintOptions = {}): string => drawArt(ART[id] ?? {}, o);
+export const drawCard = (id: string, o: PaintOptions = {}): string => drawArt(ART[id.replace(/^og-/, '')] ?? {}, o);
 export const drawPortrait = (p: Portrait, o: PaintOptions = {}): string => drawArt(portraitArt(p), o);
 export { ART };
 export * from './portrait.ts';

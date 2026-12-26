@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { LEVELS } from '@moose/game';
+  import { LEVELS, MODES } from '@moose/game';
   import { PACES, type NewGame } from '@moose/shared';
   import { api, messageOf } from '#lib/api.ts';
   import Head from '#lib/Head.svelte';
@@ -22,7 +22,7 @@
     <div class="panel stack"><label class="f"><span>Name of the table</span><input maxlength="28" bind:value={o.name} /></label><fieldset><legend><b>Seats</b></legend><div class="seg" style="margin-top:6px">{#each [2, 3, 4] as n (n)}<button type="button" aria-pressed={o.seats === n} onclick={() => (o.seats = n)}>{n}</button>{/each}</div></fieldset></div>
     <div class="panel"><ModePicker bind:mode={o.mode} /></div>
     <fieldset class="panel choice"><legend>Pace</legend>{#each Object.entries(PACES) as [k, p] (k)}<label><input type="radio" name="pace" value={k} bind:group={o.pace} /><span><b>{p.name}</b><span class="mute">{p.blurb}</span></span></label>{/each}</fieldset>
-    {#if o.mode === 'bitty' && (o.pace === 'day' || o.pace === 'hours')}<p class="demo">Small turns at this pace can take weeks. Big turns suit it better.</p>{/if}
+    {#if o.mode !== 'paced' && (o.pace === 'day' || o.pace === 'hours')}<p class="demo">{MODES[o.mode].name} at this pace can take {o.mode === 'og' ? 'months. Literally' : 'weeks'}. Big turns suit it better.</p>{/if}
     <div class="panel">
       <Switch title="Keep the table going" note="Deals a new game when this one ends." first checked={o.again} onchange={(v) => (o.again = v)} />
       <Switch title="Computers fill empty seats" note="A butler plays for anyone who runs out of time, either way." checked={o.fillBots} onchange={(v) => (o.fillBots = v)} />

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { codeFor } from './mail.ts';
+import { sql } from './sql.ts';
 
 const watch = (page: Page) => { const bad: string[] = []; page.on('pageerror', (e) => bad.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/ 401 /.test(m.text())) bad.push(m.text()); }); return bad; };
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -31,6 +32,36 @@ test('sign up, draw a moose, and beat the computer (or not)', async ({ page }) =
   await expect(over).toBeVisible(); expect(paydays).toBe(6); expect(bought).toBeGreaterThan(5); await fits(page);
   await over.click(); await expect(page.getByLabel('Market')).toBeVisible();
   for (const to of ['/home', '/gallery', '/friends', '/you', '/rules', '/new', '/alerts']) { await page.goto(to); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await fits(page); }
+  expect(bad).toEqual([]);
+});
+
+test('OG: use the tower, drink at the tavern', async ({ page }) => {
+  const bad = watch(page);
+  await page.goto('/'); await page.getByRole('button', { name: 'Play the computer first' }).click(); await page.getByRole('button', { name: '1', exact: true }).click(); await page.getByText('OG', { exact: true }).click(); await page.getByRole('button', { name: 'Deal the cards' }).click();
+  const go = page.locator('.bar.go'); await go.waitFor(); await expect(page.getByText('Round 1')).toBeVisible(); await fits(page);
+  /* Skip ahead to the estates phase, owning both special buildings. */
+  const id = page.url().split('/').pop()!, { you } = await (await page.request.get(`/api/games/${id}`)).json();
+  sql(`update game set updated_at = updated_at + 1, state = json_set(state, '$.phase', 1, '$.quiet', 0, '$.players[${you}].rubles', 25, '$.players[${you}].cards', json('["og-tower","og-tavern"]')) where id = '${id}'`);
+  await page.getByRole('button', { name: 'Your Nosy Tower can peek' }).click(); await fits(page); await page.getByRole('button', { name: 'Nobles', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'The tower drew this' })).toBeVisible(); await fits(page); await page.getByRole('button', { name: 'Toss it', exact: true }).click();
+  const tavern = page.getByRole('heading', { name: 'The Gossip Tavern' }), pass = go.getByRole('button', { name: 'Pass', exact: true });
+  await expect(async () => { if (!(await tavern.isVisible())) { await pass.click({ timeout: 500 }); await page.waitForTimeout(300); } expect(await tavern.isVisible()).toBe(true); }).toPass({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'More' }).click(); await page.getByRole('button', { name: 'More' }).click(); await fits(page); await page.getByRole('button', { name: 'Pay 4' }).click();
+  await go.waitFor(); await page.getByRole('button', { name: 'What happened' }).click(); await expect(page.getByText('You bought 2 prestige at the tavern')).toBeVisible(); await expect(page.getByText(/^You tossed/)).toBeVisible();
+  expect(bad).toEqual([]);
+});
+
+test('the cartoon plays, and leads back to the table or into a game', async ({ page }) => {
+  const bad = watch(page);
+  await page.goto('/rules?mode=og'); await expect(page.getByRole('heading', { name: 'Be the fanciest moose' })).toBeVisible(); await fits(page);
+  await expect(page.getByRole('heading', { name: 'Do one thing' })).toBeVisible({ timeout: 15_000 }); /* It moves on by itself. */
+  for (const mode of ['Big turns', 'Small turns', 'OG']) {
+    await page.locator('.seg').getByRole('button', { name: mode }).click(); const next = page.getByRole('button', { name: 'Next' });
+    while (await next.isEnabled()) { await next.click(); await fits(page); } await expect(page.getByRole('heading', { name: 'The final count' })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Try it on a computer' }).click(); await expect(page.getByRole('radio', { name: /^OG/ })).toBeChecked();
+  await page.goto('/rules?mode=bitty&back=/g/abc'); await expect(page.getByRole('link', { name: 'Back to the table' })).toHaveAttribute('href', '/g/abc');
+  await page.goto('/rules?back=//evil.example'); await expect(page.getByRole('link', { name: 'Back', exact: true })).toHaveAttribute('href', '/');
   expect(bad).toEqual([]);
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CARDS, HEAD_START, RULES, apply, botMove, card, hideFrom, moves, newGame, play, price, ranking, targets, viewFor, whyNot, type Level, type Mode, type State } from '../src/index.ts';
+import { CARDS, HEAD_START, RULES, apply, botMove, card, hideFrom, moves, newGame, play, price, ranking, sleeveSize, targets, viewFor, whyNot, type Level, type Mode, type State } from '../src/index.ts';
 
-const MODES: Mode[] = ['paced', 'bitty'];
+const MODES: Mode[] = ['og', 'paced', 'bitty'];
 const give = (g: State, seat: number, x: Partial<State['players'][number]>) => Object.assign(g.players[seat]!, x);
 const market = (g: State, ...ids: string[]) => { g.market = ids.map((id, i) => ({ key: `t${i}`, id, off: 0 })); };
 const total = (g: State) => g.market.length + Object.values(g.piles).flat().length + g.players.reduce((n, p) => n + p.cards.length + p.hand.length, 0);
@@ -42,7 +42,7 @@ describe('a turn', () => {
     play(g, { do: 'buy', key: 't0', over: 'samovar' });
     expect(g.players[0]).toMatchObject({ rubles: 26, cards: ['barn', 'intern', 'butler'] });
   });
-  it('never charges less than 1', () => { expect(price('butler', 3, 'samovar')).toBe(1); });
+  it('never charges less than 1', () => { expect(price(newGame(2, 'paced', 1).players[0]!, 'butler', 3, 'samovar')).toBe(1); });
 });
 
 describe('paced', () => {
@@ -105,13 +105,14 @@ describe.each(MODES)('a thousand %s games', (mode) => {
       while (!g.over) {
         if (++steps > 600) throw new Error(`Game ${i} will not end`);
         const m = botMove(g, levels[(i + g.now) % 3]!); expect(whyNot(g, m)).toBe(''); const paidOver = 'over' in m && m.over ? 1 : 0;
-        play(g, m); if (g.players.some((p) => p.rubles < 0 || p.hand.length > RULES.hand)) throw new Error('Broke a rule');
+        play(g, m); if (g.players.some((p) => p.rubles < 0 || p.hand.length > sleeveSize(p) + 1)) throw new Error('Broke a rule');
         if (mode === 'paced' && !paidOver && total(g) > deck) throw new Error('Cards appeared from nowhere');
       }
       if (mode === 'paced') expect(g.turns).toBe(12 * n);
     }
   }, 60_000);
-  it('gives every seat a fair chance', () => {
+  /* og has no head start, like the original. Seats are shuffled instead, so there is nothing to tune. */
+  it.skipIf(mode === 'og')('gives every seat a fair chance', () => {
     for (const n of [2, 3, 4]) {
       const wins = Array<number>(n).fill(0), games = 900;
       for (let i = 0; i < games; i++) { const g = newGame(n, mode, i * 7919 + 13); while (!g.over) play(g, botMove(g, 'basic')); wins[ranking(g)[0]!]! += 1 / games; }

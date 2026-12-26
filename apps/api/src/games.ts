@@ -1,4 +1,4 @@
-import { SEASONS, botMove, hideFrom, newGame, play, ranking, seasonsIn, viewFor, type Level, type Move, type State } from '@moose/game';
+import { botMove, hideFrom, newGame, play, ranking, seasonName, seasonsIn, viewFor, type Level, type Move, type State } from '@moose/game';
 import { BOTS } from '@moose/moose';
 import { PACES, type Frame, type GameDetail, type GameSummary, type NewGame, type SeatInfo } from '@moose/shared';
 import { and, asc, eq, gte, inArray, isNull, lte, or } from 'drizzle-orm';
@@ -187,7 +187,7 @@ async function sendTurnAlert(env: Env, x: Table) {
   const claimed = await db.update(t.game).set({ alertAt: again && (!row.deadline || again < row.deadline) ? again : null, nudge: true }).where(and(eq(t.game.id, row.id), eq(t.game.version, row.version), eq(t.game.nudge, row.nudge), lte(t.game.alertAt, now))).returning({ id: t.game.id });
   if (!claimed.length || (now - s.seenAt < HERE && !row.nudge)) return;
   const others = seats.filter((o) => o !== s).map((o) => seatInfo(o, x.people).name);
-  await ring(env, u.id, { title: row.nudge ? `Still your turn at ${row.name}` : `Your turn at ${row.name}`, body: row.nudge ? `${others[0]} is tapping a hoof.` : `${SEASONS[row.state!.season - 1]}. ${others.slice(0, 2).join(' and ')} ${others.length > 1 ? 'are' : 'is'} watching.`, url: `/g/${row.id}`, tag: `turn-${row.id}` });
+  await ring(env, u.id, { title: row.nudge ? `Still your turn at ${row.name}` : `Your turn at ${row.name}`, body: row.nudge ? `${others[0]} is tapping a hoof.` : `${seasonName(row.state!.season)}. ${others.slice(0, 2).join(' and ')} ${others.length > 1 ? 'are' : 'is'} watching.`, url: `/g/${row.id}`, tag: `turn-${row.id}` });
 }
 async function announceEnd(env: Env, x: Table) {
   const win = seatInfo(x.seats[ranking(x.row.state!)[0]!]!, x.people), now = Date.now();

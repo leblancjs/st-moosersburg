@@ -1,12 +1,13 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { LEVELS, type Level, type Mode } from '@moose/game';
+  import { untrack } from 'svelte';
   import { api, messageOf } from './api.ts';
   import { app } from './app.svelte.ts';
   import ModePicker from './ModePicker.svelte';
   import Sheet from './Sheet.svelte';
-  let { onclose }: { onclose: () => void } = $props();
-  let bots = $state(2), level = $state<Level>('basic'), mode = $state<Mode>('paced'), busy = $state(false);
+  let { onclose, start = 'paced' }: { onclose: () => void; start?: Mode } = $props();
+  let bots = $state(2), level = $state<Level>('basic'), mode = $state<Mode>(untrack(() => start)), busy = $state(false);
   async function go(e: SubmitEvent) {
     e.preventDefault(); busy = true;
     try { await app.anyone(); const { id } = await api<{ id: string }>('/games/solo', { bots, level, mode }); await goto(`/g/${id}`); } catch (x) { app.say(messageOf(x)); busy = false; }

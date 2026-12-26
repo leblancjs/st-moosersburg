@@ -42,6 +42,8 @@ Accounts start with an emailed code, then get a password. Forgotten passwords us
 
 The server stores each move and the current table. Moves carry the version they were made from, so two at once can't both land. The app asks for news every couple of seconds while a table is open. A job runs every minute for overdue turns, reminders, and tables that keep going.
 
+There are three modes: `paced` (big turns), `bitty` (small turns) and `og`. The first two share the house deck. `og` follows the first edition of the classic, with its own deck, and `test/og.test.ts` checks it rule by rule. It has no head start for later seats, so seats are shuffled instead. The explainer lives in `apps/web/src/lib/lesson.ts`: scenes are data, so change it along with the rules.
+
 To change the rules, edit `packages/game`, then run `npm test` and `npm run balance`. To change the database, edit `apps/api/src/schema.ts` and run `npm run db:generate -w @moose/api`.
 
 ## Put it on Cloudflare
