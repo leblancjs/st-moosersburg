@@ -1,4 +1,4 @@
-/** Bots against bots, to see whether a seat or a level has an unfair edge. Usage: pnpm balance [games] */
+/** Bots against bots, to see whether a seat or a level has an unfair edge. Usage: npm run balance -- [games] */
 import { LEVELS, botMove, newGame, play, type Level, type Mode } from '../src/index.ts';
 
 const games = Number(process.argv[2] ?? 600), pct = (n: number) => `${Math.round(n * 100)}%`;

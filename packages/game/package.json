@@ -1,1 +1,10 @@
-{ "name": "@moose/game", "version": "0.0.0", "private": true, "type": "module", "exports": "./src/index.ts", "scripts": { "check": "tsc -p ." } }
+{
+  "name": "@moose/game",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "check": "tsc -p ."
+  }
+}

@@ -15,7 +15,7 @@ export interface Env {
   /** Mailpit, on your own computer. */
   SMTP_HOST?: string;
   SMTP_PORT?: string;
-  /** Set by `pnpm serve`. Turns off sign-in rate limits, since everyone arrives from the same address. */
+  /** Set by `npm run serve`. Turns off sign-in rate limits, since everyone arrives from the same address. */
   LOCAL?: string;
 }
 export const open = (env: Env) => drizzle(env.DB, { schema });

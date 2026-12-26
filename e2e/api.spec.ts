@@ -115,7 +115,7 @@ for (const mode of ['paced', 'bitty']) test(`computers finish a ${mode} game on 
 });
 
 test('the butler steps in when time runs out, and the table deals itself again', async () => {
-  const sql = (q: string) => execFileSync('pnpm', ['exec', 'wrangler', 'd1', 'execute', 'DB', '--local', '--command', q], { cwd: 'apps/api', env: { ...process.env, CI: '1' } });
+  const sql = (q: string) => execFileSync('../../node_modules/.bin/wrangler', ['d1', 'execute', 'DB', '--local', '--command', q], { cwd: 'apps/api', env: { ...process.env, CI: '1' } });
   const minute = async () => { const c = await request.newContext(); expect((await c.get(`${baseURL}/cdn-cgi/local/scheduled`)).ok()).toBe(true); };
   const { a, id } = await duel(), before = await get(a, `/games/${id}`), other = await get<{ games: { id: string; now: number }[] }>(a, '/games');
   expect(before.deadline).toBeGreaterThan(Date.now()); expect(other.games[0]!.now).toBe(before.now);

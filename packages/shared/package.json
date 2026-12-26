@@ -1,1 +1,14 @@
-{"name":"@moose/shared","version":"0.0.0","private":true,"type":"module","exports":"./src/index.ts","scripts":{"check":"tsc -p ."},"dependencies":{"@moose/game":"workspace:*","zod":"^4.6.7"}}
+{
+  "name": "@moose/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "check": "tsc -p ."
+  },
+  "dependencies": {
+    "@moose/game": "*",
+    "zod": "^4.6.7"
+  }
+}

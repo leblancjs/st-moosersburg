@@ -26,7 +26,7 @@ export interface Happening { seat: number; do: Move['do'] | 'pass'; id?: string;
 export const SEASONS = ['The Thaw', 'Black Fly Season', 'Ball Season', 'Rutting Season', 'First Frost', 'The Long Dark'] as const;
 export const PHASES: Kind[] = ['help', 'estate', 'court', 'promo'];
 export const RULES = { start: 18, actions: 2, laps: 2, hand: 3, maxOff: 3, noble: 3, sleeveFine: 4, rublesPerPoint: 10 };
-/** Extra rubles by mode, table size and seat, so nobody loses because of where they sat. Tuned with `pnpm balance`. */
+/** Extra rubles by mode, table size and seat, so nobody loses because of where they sat. Tuned with `npm run balance`. */
 export const HEAD_START: Record<Mode, Record<number, number[]>> = {
   paced: { 2: [2, 1], 3: [2, 1, 0], 4: [2, 1, 1, 0] },
   bitty: { 2: [0, 0], 3: [0, 2, 3], 4: [0, 1, 1, 3] },

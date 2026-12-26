@@ -11,9 +11,9 @@
   "devDependencies": {
     "@fontsource/anton": "^6.0.0",
     "@fontsource/patrick-hand": "^6.0.0",
-    "@moose/game": "workspace:*",
-    "@moose/moose": "workspace:*",
-    "@moose/shared": "workspace:*",
+    "@moose/game": "*",
+    "@moose/moose": "*",
+    "@moose/shared": "*",
     "@sveltejs/adapter-static": "^4.0.2",
     "@sveltejs/kit": "^3.7.0",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
