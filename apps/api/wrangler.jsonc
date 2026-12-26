@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "st-moosersburg",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // One Worker serves the built app and the API from the same address.
+  "assets": { "directory": "../web/build", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  // `npm run deploy` creates the database the first time and writes its database_id here.
+  "d1_databases": [{ "binding": "DB", "database_name": "st-moosersburg", "migrations_dir": "migrations" }],
+  // Overdue turns, reminders, and tables that keep going.
+  "triggers": { "crons": ["* * * * *"] },
+  // Emails go through Brevo. BREVO_API_KEY and EMAIL_FROM_ADDRESS are secrets, see the README. Without them, only guests can play.
+  "vars": { "EMAIL_FROM_NAME": "St. Moosersburg" }
+}
