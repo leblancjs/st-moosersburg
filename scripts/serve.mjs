@@ -7,7 +7,6 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { alertKeys } from './keys.mjs';
 
@@ -28,10 +27,10 @@ if (!existsSync(vars)) {
 }
 
 /* Email lands in Mailpit. Uses the one already running, if there is one. */
-const mail = { host: process.env.SMTP_HOST ?? '127.0.0.1', port: process.env.SMTP_PORT ?? '1025', ui: process.env.MAILPIT_UI ?? 'http://localhost:8025' };
-const listening = (host, p) => new Promise((yes) => { const s = connect({ host, port: Number(p), timeout: 1000 }); const end = (v) => { s.destroy(); yes(v); }; s.on('connect', () => end(true)).on('error', () => end(false)).on('timeout', () => end(false)); });
+const mail = process.env.MAILPIT_UI ?? 'http://127.0.0.1:8025';
+const answers = () => fetch(`${mail}/api/v1/info`, { signal: AbortSignal.timeout(1000) }).then((r) => r.ok, () => false);
 async function mailpit() {
-  if (await listening(mail.host, mail.port)) return true;
+  if (await answers()) return true;
   if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) return false;
   return spawnSync('docker', ['compose', 'up', '-d', '--wait', 'mailpit'], { cwd: root, stdio: 'inherit' }).status === 0;
 }
@@ -39,7 +38,7 @@ const mailReady = await mailpit();
 
 if (!args.includes('--no-build')) must('npm', ['run', 'build'], { cwd: root });
 must(bin('wrangler'), ['d1', 'migrations', 'apply', 'DB', '--local'], { cwd: api, env: { ...process.env, CI: '1' } });
-start(bin('wrangler'), ['dev', '--port', port, '--ip', '127.0.0.1', '--show-interactive-dev-session=false', '--log-level', 'warn', '--var', 'LOCAL:true', '--var', `SMTP_HOST:${mail.host}`, '--var', `SMTP_PORT:${mail.port}`, '--var', 'MAIL_FROM:moose@moosersburg.test'], { cwd: api, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } }).on('exit', (c) => stop(c ?? 1));
+start(bin('wrangler'), ['dev', '--port', port, '--ip', '127.0.0.1', '--show-interactive-dev-session=false', '--log-level', 'warn', '--var', 'LOCAL:true', '--var', `MAILPIT_URL:${mail}`], { cwd: api, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } }).on('exit', (c) => stop(c ?? 1));
 
 const here = `http://localhost:${port}`;
 for (let i = 0; ; i++) {
@@ -52,7 +51,7 @@ setInterval(() => { fetch(`${here}/cdn-cgi/local/scheduled`).catch(() => {}); },
 if (dev) start(bin('vite'), ['dev'], { cwd: web });
 
 console.log(`\n  On this computer:  ${dev ? 'see the Vite address below' : here}`);
-console.log(`  Emails:            ${mailReady ? mail.ui : 'nowhere to go. Start Docker, then run this again. Guests can still play.'}`);
+console.log(`  Emails:            ${mailReady ? mail : 'nowhere to go. Start Docker, then run this again. Guests can still play.'}`);
 if (!args.includes('--local')) tailscale();
 console.log('  Stop with Ctrl+C.\n');
 

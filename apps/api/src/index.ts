@@ -7,7 +7,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { canPush, ring, tell } from './alerts.ts';
-import { authFor, sameHost, tellPasswordChanged } from './auth.ts';
+import { authFor, sameHost, tellPasswordChanged, type Outbox } from './auth.ts';
+import { mayEmail } from './email/budget.ts';
 import { canEmail } from './email/send.ts';
 import { faceOf, meOf, open, prefsOf, type Db, type Env, type User } from './env.ts';
 import { arrive, createLobby, dealAgain, detail, join, leave, load, makeMove, oops, seatInfo, seatOf, settle, start, summary, sweep, type Table } from './games.ts';
@@ -48,6 +49,18 @@ app.use(async (c, next) => {
 
 app.get('/health', (c) => c.json({ ok: true }));
 app.get('/config', (c) => c.json<Config>({ pushKey: canPush(c.env) ? c.env.VAPID_PUBLIC_KEY! : null, email: canEmail(c.env) }));
+/** The two ways to ask for a code. Limited here, before anyone looks up the account. */
+for (const path of ['/auth/email-otp/send-verification-otp', '/auth/email-otp/request-password-reset']) app.post(path, async (c) => {
+  if (!canEmail(c.env)) throw oops(503, 'Email isn’t set up on this server yet.');
+  const { email } = await body(c, z.object({ email: z.email('Enter an email like jo@example.com.') }));
+  const may = await mayEmail(c.env, email, c.req.header('cf-connecting-ip') ?? null);
+  if (may === 'slow down') throw oops(429, 'That’s a lot of codes. Try again in an hour.');
+  if (may === 'full') throw oops(503, 'We’re out of emails for today. Try tomorrow, or play as a guest.');
+  const headers = new Headers(c.req.raw.headers); headers.delete('content-length');
+  const outbox: Outbox = {}, res = await authFor(c.env, c.req.raw, outbox).handler(new Request(c.req.raw.url, { method: 'POST', headers, body: JSON.stringify(await c.req.json()) }));
+  try { await outbox.sent; } catch { throw oops(502, 'The email didn’t go out. Try again in a few minutes.'); }
+  return res;
+});
 app.on(['GET', 'POST'], '/auth/*', (c) => authFor(c.env, c.req.raw).handler(c.req.raw));
 
 /** Open to anyone holding the code, so friends see who is asking before they sign up. */

@@ -19,7 +19,7 @@
   async function act(e: SubmitEvent, what: () => Promise<void>) {
     e.preventDefault(); if (busy) return;
     err = ''; busy = true;
-    try { await what(); } catch (x) { err = x instanceof ApiError && x.status === 429 ? 'Too many tries. Wait a minute.' : messageOf(x); }
+    try { await what(); } catch (x) { err = x instanceof ApiError && x.status === 429 && x.message.startsWith('Too many') ? 'Too many tries. Wait a minute.' : messageOf(x); }
     busy = false;
   }
   const addressed = () => { email = email.trim(); if (/^\S+@\S+\.\S+$/.test(email)) return true; err = 'Enter an email like jo@example.com.'; return false; };

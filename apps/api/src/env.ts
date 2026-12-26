@@ -9,12 +9,12 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
-  /** Cloudflare Email Sending, when deployed. */
-  EMAIL?: SendEmail;
-  MAIL_FROM?: string;
-  /** Mailpit, on your own computer. */
-  SMTP_HOST?: string;
-  SMTP_PORT?: string;
+  /** Brevo, when deployed. The key and the address are secrets, the name is in wrangler.jsonc. */
+  BREVO_API_KEY?: string;
+  EMAIL_FROM_ADDRESS?: string;
+  EMAIL_FROM_NAME?: string;
+  /** Mailpit, on your own computer. Wins over Brevo, so testing never uses up the allowance. */
+  MAILPIT_URL?: string;
   /** Set by `npm run serve`. Turns off sign-in rate limits, since everyone arrives from the same address. */
   LOCAL?: string;
 }

@@ -11,8 +11,6 @@
   "d1_databases": [{ "binding": "DB", "database_name": "st-moosersburg", "migrations_dir": "migrations" }],
   // Overdue turns, reminders, and tables that keep going.
   "triggers": { "crons": ["* * * * *"] },
-  // Sign-in and reset codes. Needs the paid Workers plan and a domain set up under Email Sending.
-  // MAIL_FROM must be an address on that domain. While it is empty, only guests can play.
-  "send_email": [{ "name": "EMAIL" }],
-  "vars": { "MAIL_FROM": "play@moose.solutionsjsleblanc.ca" }
+  // Emails go through Brevo. BREVO_API_KEY and EMAIL_FROM_ADDRESS are secrets, see the README. Without them, only guests can play.
+  "vars": { "EMAIL_FROM_NAME": "St. Moosersburg" }
 }

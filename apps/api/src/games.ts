@@ -15,7 +15,7 @@ type By = 'human' | 'bot' | 'butler';
 const ASLEEP = 3, HERE = 40_000, WORDS = ['MUD', 'BOG', 'HAY', 'ELK', 'MOO', 'WIG', 'ICK', 'UGH'];
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
 const roomCode = () => `${WORDS[seed() % WORDS.length]}-${code(4)}`;
-export const oops = (status: 400 | 403 | 404 | 409, message: string) => new HTTPException(status, { message });
+export const oops = (status: 400 | 403 | 404 | 409 | 429 | 502 | 503, message: string) => new HTTPException(status, { message });
 /** Computer players, and people the butler covers for. */
 const automatic = (s: SeatRow) => s.bot ?? (!s.userId || s.missed >= ASLEEP ? ('basic' as Level) : null);
 
@@ -207,6 +207,8 @@ export async function sweep(env: Env, later: Later) {
       if (x.row.alertAt && x.row.alertAt <= now) await sendTurnAlert(env, x);
     } catch (e) { console.error('Sweep', id, e); }
   }
+  if (new Date(now).getUTCMinutes() !== 0) return;
+  await db.delete(t.mailLimit).where(lte(t.mailLimit.until, now));
   /* Lobbies nobody started within a week. */
-  if (new Date(now).getUTCMinutes() === 0) await db.delete(t.game).where(and(eq(t.game.status, 'lobby'), lte(t.game.updatedAt, now - 7 * 864e5), gte(t.game.createdAt, 0)));
+  await db.delete(t.game).where(and(eq(t.game.status, 'lobby'), lte(t.game.updatedAt, now - 7 * 864e5), gte(t.game.createdAt, 0)));
 }

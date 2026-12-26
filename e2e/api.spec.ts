@@ -103,6 +103,14 @@ test('nobody can claim an address they don’t own, or find out who has an accou
   const g = await guest('Gus'); expect((await post(g, '/me/password', { password: 'long enough' })).status()).toBe(409);
 });
 
+test('stops sending codes to an address that asks too often', async () => {
+  const c = await stranger(), email = fresh(), ask = async (path: string, more = {}) => (await post(c, `/auth/email-otp/${path}`, { email, ...more })).status();
+  for (let i = 0; i < 5; i++) expect(await ask(...(i % 2 ? ['request-password-reset'] as const : ['send-verification-otp', { type: 'sign-in' }] as const))).toBe(200);
+  expect(await ask('send-verification-otp', { type: 'sign-in' })).toBe(429); expect(await ask('request-password-reset')).toBe(429); expect(await mails(email, 3)).toHaveLength(3); /* No account yet, so no reset codes. */
+  /* No side doors. */
+  for (const path of ['/auth/forget-password/email-otp', '/auth/email-otp/request-email-change', '/auth/email-otp/send-verification-otp/', '/auth//email-otp/send-verification-otp']) expect((await post(c, path, { email: fresh(), newEmail: fresh(), type: 'sign-in' })).ok()).toBe(false);
+});
+
 test('leaving hands your seat to a butler, and the game goes on', async () => {
   const { id, up, down } = await duel(); expect((await post(up, `/games/${id}/leave`)).ok()).toBe(true);
   const d = await get(down, `/games/${id}`); expect(d.now).toBe(d.you); expect(d.seats[1 - d.you]!.name).toContain('butler');

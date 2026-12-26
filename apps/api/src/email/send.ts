@@ -1,25 +1,27 @@
-import nodemailer from 'nodemailer';
 import type { ReactElement } from 'react';
-import { render } from 'react-email';
+import { render, toPlainText } from 'react-email';
 import type { Env } from '../env.ts';
 
-type Mail = { to: string; subject: string; html: string; text: string };
+/** Says what went wrong without the address, the code or the key, so it is safe to log. */
+export class EmailError extends Error {}
+const TIMEOUT = 10_000;
 
-/** Mailpit locally, Cloudflare Email Sending when deployed. */
-function transport(env: Env): ((m: Mail) => Promise<unknown>) | null {
-  const from = env.MAIL_FROM;
-  if (!from) return null;
-  if (env.SMTP_HOST) {
-    const smtp = nodemailer.createTransport({ host: env.SMTP_HOST, port: Number(env.SMTP_PORT ?? 1025), secure: false, ignoreTLS: true });
-    return (m) => smtp.sendMail({ ...m, from: { name: 'St. Moosersburg', address: from } });
-  }
-  return env.EMAIL ? (m) => env.EMAIL!.send({ ...m, from: { name: 'St. Moosersburg', email: from } }) : null;
-}
-export const canEmail = (env: Env) => transport(env) !== null;
+export const canEmail = (env: Env) => !!env.MAILPIT_URL || !!(env.BREVO_API_KEY && env.EMAIL_FROM_ADDRESS);
 
+/** Mailpit locally, Brevo when deployed. Sends once: after a timeout nobody knows if it went, and a second code would cancel the first. */
 export async function sendEmail(env: Env, to: string, subject: string, letter: ReactElement) {
-  const send = transport(env);
-  if (!send) throw new Error('Email is not set up: MAIL_FROM plus SMTP_HOST or the EMAIL binding.');
-  const [html, text] = await Promise.all([render(letter), render(letter, { plainText: true })]);
-  await send({ to, subject, html, text });
+  if (!canEmail(env)) throw new EmailError('Email is not set up. It needs BREVO_API_KEY and EMAIL_FROM_ADDRESS.');
+  const html = await render(letter), text = toPlainText(html), name = env.EMAIL_FROM_NAME ?? 'St. Moosersburg';
+  if (env.MAILPIT_URL) await post('Mailpit', `${env.MAILPIT_URL}/api/v1/send`, {}, { From: { Name: name, Email: 'moose@moosersburg.test' }, To: [{ Email: to }], Subject: subject, HTML: html, Text: text });
+  else await post('Brevo', 'https://api.brevo.com/v3/smtp/email', { 'api-key': env.BREVO_API_KEY! }, { sender: { name, email: env.EMAIL_FROM_ADDRESS }, to: [{ email: to }], subject, htmlContent: html, textContent: text });
+}
+
+async function post(who: string, url: string, headers: Record<string, string>, body: unknown) {
+  let res: Response;
+  try { res = await fetch(url, { method: 'POST', headers: { ...headers, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT) }); }
+  catch (e) { throw new EmailError(e instanceof Error && e.name === 'TimeoutError' ? `${who} did not answer in time.` : `Could not reach ${who}.`); }
+  if (res.ok) { await res.body?.cancel(); return; }
+  const why = await res.json().catch(() => null) as { code?: unknown; message?: unknown } | null;
+  const said = [why?.code, why?.message].filter((x) => typeof x === 'string').join(': ').replace(/\S+@\S+/g, '(address)').slice(0, 200);
+  throw new EmailError(`${who} refused, ${res.status}${said ? `: ${said}` : ''}`);
 }

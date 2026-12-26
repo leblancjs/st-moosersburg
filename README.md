@@ -15,7 +15,7 @@ That builds the app, sets up a local database, and serves everything at http://l
 
 - Tailscale needs MagicDNS and HTTPS certificates turned on for your tailnet (admin console, DNS page).
 - It never takes over an address you already serve something on. It picks the next free port.
-- Emails never leave your computer. They land in Mailpit at http://localhost:8025. If something already listens on port 1025, like another project's Mailpit, it gets reused. `docker compose down` stops ours.
+- Emails never leave your computer. They land in Mailpit at http://localhost:8025. If another project's Mailpit already answers there, it gets reused. `docker compose down` stops ours.
 - `npm run serve -- --local` leaves Tailscale alone. `PORT=9000 npm run serve` changes the port. `npm run dev` adds live reload.
 - Local data lives in `apps/api/.wrangler`, local keys in `apps/api/.dev.vars`. Delete both to start over.
 
@@ -38,7 +38,9 @@ npm run balance   # bots against bots: does any seat have an edge?
 | `apps/api` | Hono on a Cloudflare Worker, with D1 (SQLite) through Drizzle and Better Auth. |
 | `apps/web` | SvelteKit app, installable, served by the same Worker. |
 
-Accounts start with an emailed code, then get a password. Forgotten passwords use a code too. Codes instead of links, because a link would open outside the installed app. The emails are React Email templates in `apps/api/src/email`, sent over SMTP locally and through Cloudflare's `EMAIL` binding when deployed.
+Accounts start with an emailed code, then get a password. Forgotten passwords use a code too. Codes instead of links, because a link would open outside the installed app. The emails are React Email templates in `apps/api/src/email`, sent to Mailpit locally and through [Brevo](https://www.brevo.com) when deployed, both with plain `fetch`. Mailpit always wins when `MAILPIT_URL` is set, so nothing local touches the Brevo allowance.
+
+Brevo's free plan sends 300 emails a day for everyone together. `apps/api/src/email/budget.ts` stops at 280, and allows 5 an hour per address and 20 an hour per visitor, on top of Better Auth's own limits. A failed sign-in code shows an error. A failed reset code only goes in the log (`npx wrangler tail`), because telling the visitor would reveal who has an account.
 
 The server stores each move and the current table. Moves carry the version they were made from, so two at once can't both land. The app asks for news every couple of seconds while a table is open. A job runs every minute for overdue turns, reminders, and tables that keep going.
 
@@ -48,11 +50,33 @@ To change the rules, edit `packages/game`, then run `npm test` and `npm run bala
 
 ## Put it on Cloudflare
 
-Needs the paid Workers plan: the free one can't email your players or check passwords in time. This has not been tried for real yet, so expect a bump or two.
+Made to run on a personal account, for free, at `st-moosersburg.<your-subdomain>.workers.dev`. No domain needed. This has not been tried for real yet, so expect a bump or two.
 
-1. `npx wrangler login`, unless you are signed in already.
-2. Once, for emails: `npx wrangler email sending enable moose.solutionsjsleblanc.ca`. The game sends from the `MAIL_FROM` address in `apps/api/wrangler.jsonc`. To use another domain, change both.
-3. `npm run deploy`. The first time, it creates the database and the secrets. Commit the `database_id` it writes to `wrangler.jsonc`.
+One known risk: the free Workers plan allows 10 ms of processing per request, and checking a password takes more. Cloudflare tolerates going over now and then, but passwords may fail with error 1102. Signing in with an emailed code doesn't check a password.
+
+**1. Sign in to the right account.** If your computer is already signed in to another Cloudflare account, keep the two apart. This uses the personal one in this folder only:
+
+```sh
+npx wrangler auth create personal
+npx wrangler auth activate personal .
+```
+
+**2. Deploy.** `npm run deploy` names the account and asks before the first deployment, then creates the database and the secrets. Commit the ids it writes to `apps/api/wrangler.jsonc`. After that it refuses any other account.
+
+**3. Set up emails.** Until then, only guests can play. In [Brevo](https://app.brevo.com):
+
+- Add and verify your sender address, under Senders. A free Gmail address works. Brevo swaps it for one on its own domain.
+- Create an API key, under SMTP & API. It is not the SMTP key.
+- Under Security, Authorized IPs, turn off blocking of unknown IPs for API keys. Cloudflare's addresses keep changing, so Brevo would start refusing them.
+
+Then, pasting each value when asked:
+
+```sh
+npx wrangler secret put BREVO_API_KEY -c apps/api/wrangler.jsonc
+npx wrangler secret put EMAIL_FROM_ADDRESS -c apps/api/wrangler.jsonc
+```
+
+The sender name is `EMAIL_FROM_NAME` in `wrangler.jsonc`. Brevo adds an invisible pixel that counts opens, which its free plan can't turn off. The emails have codes and no links, so there are no clicks to track.
 
 It is safe to run again. It never replaces secrets that exist.
 

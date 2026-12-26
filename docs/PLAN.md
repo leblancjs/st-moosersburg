@@ -12,7 +12,7 @@
 ## Next
 
 1. **Cloudflare deployment.** See the README.
-2. **Email on Cloudflare.** Built, never tried for real. Needs the paid Workers plan and a domain.
+2. **Email through Brevo.** Built and tested against a stand-in, never tried for real.
 3. **French.** All text is English for now.
 4. **Passkeys**, and email alerts for devices that can't ring.
 5. **Santracas and Loop conventions.** Their lint, test and commit rules, and Loop's email setup, were not reachable when this was built.
