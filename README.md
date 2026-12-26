@@ -48,8 +48,8 @@ To change the rules, edit `packages/game`, then run `npm test` and `npm run bala
 
 Needs the paid Workers plan: the free one can't email your players or check passwords in time. This has not been tried for real yet, so expect a bump or two.
 
-1. For emails, set up a domain in the Cloudflare dashboard under Email Sending. Then set `MAIL_FROM` in `apps/api/wrangler.jsonc` to an address on it. While it is empty, only guests can play.
-2. `npx wrangler login`, unless you are signed in already.
+1. `npx wrangler login`, unless you are signed in already.
+2. Once, for emails: `npx wrangler email sending enable moose.solutionsjsleblanc.ca`. The game sends from the `MAIL_FROM` address in `apps/api/wrangler.jsonc`. To use another domain, change both.
 3. `npm run deploy`. The first time, it creates the database and the secrets. Commit the `database_id` it writes to `wrangler.jsonc`.
 
 It is safe to run again. It never replaces secrets that exist.

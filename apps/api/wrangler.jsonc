@@ -12,7 +12,7 @@
   // Overdue turns, reminders, and tables that keep going.
   "triggers": { "crons": ["* * * * *"] },
   // Sign-in and reset codes. Needs the paid Workers plan and a domain set up under Email Sending.
-  // Then set MAIL_FROM to an address on that domain. While it is empty, only guests can play.
+  // MAIL_FROM must be an address on that domain. While it is empty, only guests can play.
   "send_email": [{ "name": "EMAIL" }],
-  "vars": { "MAIL_FROM": "" }
+  "vars": { "MAIL_FROM": "play@moose.solutionsjsleblanc.ca" }
 }
