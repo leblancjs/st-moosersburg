@@ -29,4 +29,4 @@ export const newId = () => code(14);
 export const prefsOf = (u: { prefs: Partial<Prefs> | null }): Prefs => ({ ...DEFAULT_PREFS, ...u.prefs });
 /** A user who has not drawn themselves yet still needs a face. Always the same one. */
 export const faceOf = (u: Pick<User, 'id' | 'portrait'>) => { let s = [...u.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7); return u.portrait ?? randomPortrait(() => ((s = (s * 48271) % 2147483647) / 2147483647)); };
-export const meOf = (u: User, hasPassword: boolean): Me => ({ hasPassword, id: u.id, name: u.name, title: u.title, portrait: faceOf(u), email: u.isAnonymous ? null : u.email, guest: !!u.isAnonymous, drawn: !!u.portrait, friendCode: u.friendCode ?? '', prefs: prefsOf(u) });
+export const meOf = (u: User): Me => ({ id: u.id, name: u.name, title: u.title, portrait: faceOf(u), email: u.isAnonymous ? null : u.email, guest: !!u.isAnonymous, drawn: !!u.portrait, friendCode: u.friendCode ?? '', prefs: prefsOf(u) });

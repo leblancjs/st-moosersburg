@@ -9,11 +9,10 @@ test('sign up, draw a moose, and beat the computer (or not)', async ({ page }) =
   const bad = watch(page);
   await page.goto('/'); await fits(page);
   const email = `jo-${Date.now()}@example.com`;
-  await page.getByRole('link', { name: 'ok let me in' }).click(); await page.getByRole('button', { name: 'I’m new here' }).click();
+  await page.getByRole('link', { name: 'ok let me in' }).click();
   await page.getByLabel('Email').fill('nope'); await page.getByRole('button', { name: 'Send me a code' }).click(); await expect(page.getByRole('alert')).toContainText('Enter an email');
   await page.getByLabel('Email').fill(email); await page.getByRole('button', { name: 'Send me a code' }).click();
   await page.getByLabel('Six-digit code').fill(await codeFor(email)); await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByLabel('New password').fill('hay for days'); await fits(page); await page.getByRole('button', { name: 'Save it' }).click();
   await page.getByRole('button', { name: 'Make it worse' }).click(); await page.getByLabel('Name').fill('Jo'); await fits(page);
   await page.getByRole('button', { name: 'It’s perfect' }).click();
   await page.getByRole('link', { name: 'Not now' }).click(); await expect(page.getByRole('heading', { name: 'sup, Jo' })).toBeVisible();
@@ -65,16 +64,11 @@ test('the cartoon plays, and leads back to the table or into a game', async ({ p
   expect(bad).toEqual([]);
 });
 
-test('forget a password and get back in', async ({ page }) => {
-  const email = `oops-${Date.now()}@example.com`;
-  await page.goto('/signin?new'); await page.getByLabel('Email').fill(email); await page.getByRole('button', { name: 'Send me a code' }).click();
-  await page.getByLabel('Six-digit code').fill(await codeFor(email)); await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByLabel('New password').fill('first password'); await page.getByRole('button', { name: 'Save it' }).click(); await page.getByLabel('Name').fill('Oops'); await page.getByRole('button', { name: 'It’s perfect' }).click(); await page.getByRole('link', { name: 'Not now' }).click();
-  await page.getByRole('link', { name: 'You', exact: true }).click(); await page.getByRole('button', { name: 'Sign out' }).click(); await page.getByRole('link', { name: 'ok let me in' }).click();
-  await page.getByLabel('Email').fill(email); await page.getByLabel('Password', { exact: true }).fill('no idea'); await page.getByRole('button', { name: 'Sign in' }).click(); await expect(page.getByRole('alert')).toContainText(/password/i);
-  await page.getByRole('button', { name: 'Forgot my password' }).click(); await expect(page.getByLabel('Email')).toHaveValue(email); await page.getByRole('button', { name: 'Send me a reset code' }).click();
-  await page.getByLabel('Six-digit code').fill(await codeFor(email, 2)); await page.getByLabel('New password').fill('second password'); await fits(page); await page.getByRole('button', { name: 'Save it and let me in' }).click();
-  await expect(page.getByRole('heading', { name: 'sup, Oops' })).toBeVisible();
+test('sign out and get back in with a code', async ({ page }) => {
+  const email = `oops-${Date.now()}@example.com`, ask = async (n: number) => { await page.getByLabel('Email').fill(email); await page.getByRole('button', { name: 'Send me a code' }).click(); await page.getByLabel('Six-digit code').fill(await codeFor(email, n)); await fits(page); await page.getByRole('button', { name: 'Continue' }).click(); };
+  await page.goto('/signin'); await ask(1); await page.getByLabel('Name').fill('Oops'); await page.getByRole('button', { name: 'It’s perfect' }).click(); await page.getByRole('link', { name: 'Not now' }).click();
+  await page.getByRole('link', { name: 'You', exact: true }).click(); await expect(page.getByText(email)).toBeVisible(); await page.getByRole('button', { name: 'Sign out' }).click(); await page.getByRole('link', { name: 'ok let me in' }).click();
+  await ask(2); await expect(page.getByRole('heading', { name: 'sup, Oops' })).toBeVisible();
 });
 
 test('invite a friend by link and trade turns live', async ({ page, browser }) => {

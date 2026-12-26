@@ -5,7 +5,7 @@
 - Three ways to play. **Big turns:** two actions, two rounds a season, six seasons, exactly 12 turns each. **Small turns:** one action, four phases a season (help, estates, nobles, promotions), four seasons, about 20 turns each. **OG:** the classic rules, first edition, with its full deck of 116 cards under moose names. About 50 short turns each.
 - An animated explainer for each way to play, with the rules in writing underneath.
 - Computer players at three levels: random, distracted, and counting. Zero friends required.
-- Lobbies with a code and link, guest play, accounts with email codes and passwords (including forgotten ones), friends, portraits, settings.
+- Lobbies with a code and link, guest play, accounts with email codes, friends, portraits, settings.
 - Four paces, a butler for overdue turns, tables that deal themselves again, honking.
 - Alerts with reminders and quiet hours. Installable. Opens without internet.
 

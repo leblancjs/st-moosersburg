@@ -1,13 +1,13 @@
 import { IllegalMove } from '@moose/game';
 import { isPortrait } from '@moose/moose';
-import { joinSchema, meSchema, moveSchema, newGameSchema, passwordSchema, pushSchema, soloSchema, type Config, type Friend, type Home, type InvitePreview } from '@moose/shared';
+import { joinSchema, meSchema, moveSchema, newGameSchema, pushSchema, soloSchema, type Config, type Friend, type Home, type InvitePreview } from '@moose/shared';
 import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { canPush, ring, tell } from './alerts.ts';
-import { authFor, sameHost, tellPasswordChanged, type Outbox } from './auth.ts';
+import { authFor, sameHost, type Outbox } from './auth.ts';
 import { mayEmail } from './email/budget.ts';
 import { canEmail } from './email/send.ts';
 import { faceOf, meOf, open, prefsOf, type Db, type Env, type User } from './env.ts';
@@ -49,10 +49,10 @@ app.use(async (c, next) => {
 
 app.get('/health', (c) => c.json({ ok: true }));
 app.get('/config', (c) => c.json<Config>({ pushKey: canPush(c.env) ? c.env.VAPID_PUBLIC_KEY! : null, email: canEmail(c.env) }));
-/** The two ways to ask for a code. Limited here, before anyone looks up the account. */
-for (const path of ['/auth/email-otp/send-verification-otp', '/auth/email-otp/request-password-reset']) app.post(path, async (c) => {
+/** Asks for a sign-in code. Limited here, before anyone looks up the account. */
+app.post('/auth/email-otp/send-verification-otp', async (c) => {
   if (!canEmail(c.env)) throw oops(503, 'Email isn’t set up on this server yet.');
-  const { email } = await body(c, z.object({ email: z.email('Enter an email like jo@example.com.') }));
+  const { email } = await body(c, z.object({ email: z.email('Enter an email like jo@example.com.'), type: z.literal('sign-in') }));
   const may = await mayEmail(c.env, email, c.req.header('cf-connecting-ip') ?? null);
   if (may === 'slow down') throw oops(429, 'That’s a lot of codes. Try again in an hour.');
   if (may === 'full') throw oops(503, 'We’re out of emails for today. Try tomorrow, or play as a guest.');
@@ -83,29 +83,17 @@ app.use(async (c, next) => {
 });
 
 /* ---------- you ---------- */
-const hasPassword = async (db: Db, id: string) => (await db.select({ id: t.account.id }).from(t.account).where(and(eq(t.account.userId, id), eq(t.account.providerId, 'credential')))).length > 0;
-app.get('/me', async (c) => c.json(meOf(c.get('me'), await hasPassword(c.get('db'), c.get('me').id))));
-/** Sets a first password, or changes the one you have. Changing signs your other devices out. */
-app.post('/me/password', async (c) => {
-  const { current, password } = await body(c, passwordSchema), me = c.get('me'), auth = authFor(c.env, c.req.raw), headers = c.req.raw.headers;
-  if (me.isAnonymous) throw oops(409, 'Add an email first.');
-  if (!(await hasPassword(c.get('db'), me.id))) { await auth.api.setPassword({ body: { newPassword: password }, headers }); return c.json({ ok: true }); }
-  const res = await auth.api.changePassword({ body: { currentPassword: current ?? '', newPassword: password, revokeOtherSessions: true }, headers, asResponse: true });
-  if (!res.ok) throw oops(400, res.status === 400 ? 'That’s not your current password.' : 'That did not work. Try again.');
-  for (const cookie of res.headers.getSetCookie()) c.header('set-cookie', cookie, { append: true });
-  later(c)(tellPasswordChanged(c.env, c.req.raw, me.email));
-  return c.json({ ok: true });
-});
+app.get('/me', (c) => c.json(meOf(c.get('me'))));
 app.patch('/me', async (c) => {
   const b = await body(c, meSchema), me = c.get('me');
   if (b.portrait && !isPortrait(b.portrait)) throw oops(400, 'That is not a moose.');
   const [u] = await c.get('db').update(t.user).set({ ...b, updatedAt: new Date() }).where(eq(t.user.id, me.id)).returning();
-  return c.json(meOf(u!, await hasPassword(c.get('db'), me.id)));
+  return c.json(meOf(u!));
 });
 app.get('/me/export', async (c) => {
   const db = c.get('db'), me = c.get('me'), seats = await db.select({ game: t.game.name, status: t.game.status, seat: t.seat.idx, state: t.game.state, playedAt: t.game.updatedAt }).from(t.seat).innerJoin(t.game, eq(t.game.id, t.seat.gameId)).where(eq(t.seat.userId, me.id));
   c.header('content-disposition', 'attachment; filename="my-moose-data.json"');
-  return c.json({ me: meOf(me, await hasPassword(db, me.id)), games: seats.map(({ state, playedAt, ...s }) => ({ ...s, playedAt: new Date(playedAt), score: state?.players[s.seat]?.total ?? null })) });
+  return c.json({ me: meOf(me), games: seats.map(({ state, playedAt, ...s }) => ({ ...s, playedAt: new Date(playedAt), score: state?.players[s.seat]?.total ?? null })) });
 });
 app.delete('/me', async (c) => {
   const db = c.get('db'), me = c.get('me'), at = await db.select({ id: t.seat.gameId }).from(t.seat).where(eq(t.seat.userId, me.id));

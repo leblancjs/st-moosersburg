@@ -38,9 +38,9 @@ npm run balance   # bots against bots: does any seat have an edge?
 | `apps/api` | Hono on a Cloudflare Worker, with D1 (SQLite) through Drizzle and Better Auth. |
 | `apps/web` | SvelteKit app, installable, served by the same Worker. |
 
-Accounts start with an emailed code, then get a password. Forgotten passwords use a code too. Codes instead of links, because a link would open outside the installed app. The emails are React Email templates in `apps/api/src/email`, sent to Mailpit locally and through [Brevo](https://www.brevo.com) when deployed, both with plain `fetch`. Mailpit always wins when `MAILPIT_URL` is set, so nothing local touches the Brevo allowance.
+There are no passwords. You get a six-digit code by email, new or coming back, and stay signed in for 90 days. A code instead of a link, because a link would open outside the installed app. The email is a plain template in `apps/api/src/email/code.ts`, sent to Mailpit locally and through [Brevo](https://www.brevo.com) when deployed, both with plain `fetch`. Mailpit always wins when `MAILPIT_URL` is set, so nothing local touches the Brevo allowance.
 
-Brevo's free plan sends 300 emails a day for everyone together. `apps/api/src/email/budget.ts` stops at 280, and allows 5 an hour per address and 20 an hour per visitor, on top of Better Auth's own limits. A failed sign-in code shows an error. A failed reset code only goes in the log (`npx wrangler tail`), because telling the visitor would reveal who has an account.
+Brevo's free plan sends 300 emails a day for everyone together. `apps/api/src/email/budget.ts` stops at 280, and allows 5 an hour per address and 20 an hour per visitor, on top of Better Auth's own limits. If a code can't be sent, the player is told, and the reason goes in the log (`npx wrangler tail`).
 
 The server stores each move and the current table. Moves carry the version they were made from, so two at once can't both land. The app asks for news every couple of seconds while a table is open. A job runs every minute for overdue turns, reminders, and tables that keep going.
 
@@ -52,7 +52,7 @@ To change the rules, edit `packages/game`, then run `npm test` and `npm run bala
 
 Made to run on a personal account, for free, at `st-moosersburg.<your-subdomain>.workers.dev`. No domain needed. This has not been tried for real yet, so expect a bump or two.
 
-One known risk: the free Workers plan allows 10 ms of processing per request, and checking a password takes more. Cloudflare tolerates going over now and then, but passwords may fail with error 1102. Signing in with an emailed code doesn't check a password.
+The free Workers plan allows 10 ms of processing per request, which is why there are no passwords: checking one takes about 75 ms.
 
 **1. Sign in to the right account.** If your computer is already signed in to another Cloudflare account, keep the two apart. This uses the personal one in this folder only:
 

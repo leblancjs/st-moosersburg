@@ -75,40 +75,29 @@ test('a guest who adds an email keeps their games', async () => {
   const code = await codeFor(email), wrong = code === '000000' ? '111111' : '000000';
   expect((await post(a, '/auth/sign-in/email-otp', { email, otp: wrong })).ok()).toBe(false);
   expect((await post(a, '/auth/sign-in/email-otp', { email, otp: code })).ok()).toBe(true);
-  expect(await get(a, '/me')).toMatchObject({ email, guest: false, name: 'Ann', hasPassword: false }); expect((await get(a, `/games/${id}`)).host).toBe(true);
+  expect(await get(a, '/me')).toMatchObject({ email, guest: false, name: 'Ann' }); expect((await get(a, `/games/${id}`)).host).toBe(true);
   expect((await get<{ name: string }[]>(a, '/friends')).map((f) => f.name)).toEqual(['Bob']);
 });
 
-test('passwords: set, change, forget, reset', async () => {
-  const email = fresh(), [a, b] = [await stranger(), await stranger()], one = 'first password', two = 'second password', three = 'third password';
-  const enter = async (c: APIRequestContext, password: string) => (await post(c, '/auth/sign-in/email', { email, password })).status(), known = async (c: APIRequestContext) => (await c.get('/api/me')).status();
-  await post(a, '/auth/email-otp/send-verification-otp', { email, type: 'sign-in' }); expect((await post(a, '/auth/sign-in/email-otp', { email, otp: await codeFor(email) })).ok()).toBe(true);
-  expect((await post(a, '/me/password', { password: 'short' })).status()).toBe(400); expect((await post(a, '/me/password', { password: one })).ok()).toBe(true);
-  expect(await enter(b, 'not the password')).toBe(401); expect(await enter(b, one)).toBe(200); expect(await get(b, '/me')).toMatchObject({ email, hasPassword: true });
-  /* Changing it needs the old one, and signs out everywhere else. */
-  expect((await post(a, '/me/password', { current: 'nope nope', password: two })).status()).toBe(400); expect((await post(a, '/me/password', { password: two })).status()).toBe(400);
-  expect((await post(a, '/me/password', { current: one, password: two })).ok()).toBe(true); expect([await known(a), await known(b)]).toEqual([200, 401]); expect((await mails(email, 2))[0]!.Subject).toBe('Your password was changed');
-  /* Forgetting it: the code works once, only for this address, and signs out everywhere. */
-  expect((await post(b, '/auth/email-otp/request-password-reset', { email })).ok()).toBe(true); const otp = await codeFor(email, 3);
-  expect((await post(b, '/auth/email-otp/reset-password', { email: fresh(), otp, password: three })).ok()).toBe(false);
-  expect((await post(b, '/auth/email-otp/reset-password', { email, otp, password: three })).ok()).toBe(true); expect(await known(a)).toBe(401);
-  expect((await post(b, '/auth/email-otp/reset-password', { email, otp, password: one })).ok()).toBe(false); expect([await enter(b, two), await enter(b, three)]).toEqual([401, 200]);
+test('the same code flow brings you back on another device', async () => {
+  const email = fresh(), [a, b] = [await stranger(), await stranger()];
+  const enter = async (c: APIRequestContext, n: number) => { expect((await post(c, '/auth/email-otp/send-verification-otp', { email, type: 'sign-in' })).ok()).toBe(true); return post(c, '/auth/sign-in/email-otp', { email, otp: await codeFor(email, n) }); };
+  expect((await enter(a, 1)).ok()).toBe(true); expect((await enter(b, 2)).ok()).toBe(true); const [x, y] = [await get<{ id: string }>(a, '/me'), await get<{ id: string }>(b, '/me')]; expect(x.id).toBe(y.id);
+  /* A code works once. */
+  expect((await post(await stranger(), '/auth/sign-in/email-otp', { email, otp: await codeFor(email, 2) })).ok()).toBe(false);
 });
 
-test('nobody can claim an address they don’t own, or find out who has an account', async () => {
-  const c = await stranger(), email = fresh();
-  expect((await post(c, '/auth/sign-up/email', { email, password: 'my password now', name: 'Eve' })).ok()).toBe(false);
-  expect((await post(c, '/auth/email-otp/request-password-reset', { email })).ok()).toBe(true); /* Same answer as for a real one. */
-  expect((await post(c, '/auth/sign-in/email', { email, password: 'my password now' })).status()).toBe(401);
-  const g = await guest('Gus'); expect((await post(g, '/me/password', { password: 'long enough' })).status()).toBe(409);
+test('there are no passwords, and only one way to get an email', async () => {
+  const c = await stranger(), email = fresh(), password = 'my password now';
+  const shut = ['sign-up/email', 'sign-in/email', 'request-password-reset', 'forget-password/email-otp', 'email-otp/request-password-reset', 'email-otp/reset-password', 'email-otp/request-email-change', 'email-otp/send-verification-otp/', '/email-otp/send-verification-otp'];
+  for (const path of shut) expect((await post(c, `/auth/${path}`, { email, newEmail: email, name: 'Eve', password, otp: '123456', type: 'sign-in' })).ok(), path).toBe(false);
+  for (const type of ['forget-password', 'email-verification', 'change-email']) expect((await post(c, '/auth/email-otp/send-verification-otp', { email, type })).status()).toBe(400);
 });
 
 test('stops sending codes to an address that asks too often', async () => {
-  const c = await stranger(), email = fresh(), ask = async (path: string, more = {}) => (await post(c, `/auth/email-otp/${path}`, { email, ...more })).status();
-  for (let i = 0; i < 5; i++) expect(await ask(...(i % 2 ? ['request-password-reset'] as const : ['send-verification-otp', { type: 'sign-in' }] as const))).toBe(200);
-  expect(await ask('send-verification-otp', { type: 'sign-in' })).toBe(429); expect(await ask('request-password-reset')).toBe(429); expect(await mails(email, 3)).toHaveLength(3); /* No account yet, so no reset codes. */
-  /* No side doors. */
-  for (const path of ['/auth/forget-password/email-otp', '/auth/email-otp/request-email-change', '/auth/email-otp/send-verification-otp/', '/auth//email-otp/send-verification-otp']) expect((await post(c, path, { email: fresh(), newEmail: fresh(), type: 'sign-in' })).ok()).toBe(false);
+  const c = await stranger(), email = fresh(), ask = async () => (await post(c, '/auth/email-otp/send-verification-otp', { email, type: 'sign-in' })).status();
+  for (let i = 0; i < 5; i++) expect(await ask()).toBe(200);
+  expect(await ask()).toBe(429); expect(await mails(email, 5)).toHaveLength(5);
 });
 
 test('leaving hands your seat to a butler, and the game goes on', async () => {

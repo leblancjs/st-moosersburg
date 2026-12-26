@@ -3,11 +3,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS, mayEmail, network } from '../src/email/budget.ts';
 import { canEmail, sendEmail } from '../src/email/send.ts';
-import { SignInCode } from '../src/email/templates.tsx';
+import { codeEmail } from '../src/email/code.ts';
 import type { Env } from '../src/env.ts';
 
 const brevo = { BREVO_API_KEY: 'key-very-secret', EMAIL_FROM_ADDRESS: 'me@gmail.example', EMAIL_FROM_NAME: 'Moose' } as Env;
-const go = (env = brevo) => sendEmail(env, 'jo@example.com', '123456 is your moose code', SignInCode({ origin: 'https://moose.workers.dev', code: '123456' }));
+const go = (env = brevo) => sendEmail(env, 'jo@example.com', codeEmail('https://moose.workers.dev', '123456'));
 const net = vi.fn<typeof fetch>();
 beforeEach(() => { vi.stubGlobal('fetch', net); }); afterEach(() => { vi.unstubAllGlobals(); net.mockReset(); });
 const says = (status: number, body: unknown) => net.mockImplementation(async () => new Response(JSON.stringify(body), { status }));

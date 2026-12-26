@@ -46,7 +46,7 @@
     <Switch title="Ask before I end a turn" checked={p.confirm} onchange={set('confirm')} />
     <label class="toggle"><span><b>Moose movement</b></span><select value={p.motion} onchange={(e) => set('motion')(e.currentTarget.value as Prefs['motion'])}><option value="full">Lively</option><option value="calm">Blinking only</option><option value="none">Perfectly still</option></select></label>
   </section>
-  <section class="panel stack"><h2>Account</h2>{#if me.email}<p>{me.email}</p><a class="btn small wide" href="/password">{me.hasPassword ? 'Change my password' : 'Pick a password'}</a>{/if}<button class="btn small wide" onclick={() => (install = true)}>Add to Home Screen</button><a class="btn small wide" href="/api/me/export" download>Get a copy of my data</a>{#if !me.guest}<button class="btn small wide" onclick={out}>Sign out</button>{/if}<button class="link" onclick={() => (leaving = true)}>Delete my {me.guest ? 'moose' : 'account'}</button></section>
+  <section class="panel stack"><h2>Account</h2>{#if me.email}<p>{me.email}</p>{/if}<button class="btn small wide" onclick={() => (install = true)}>Add to Home Screen</button><a class="btn small wide" href="/api/me/export" download>Get a copy of my data</a>{#if !me.guest}<button class="btn small wide" onclick={out}>Sign out</button>{/if}<button class="link" onclick={() => (leaving = true)}>Delete my {me.guest ? 'moose' : 'account'}</button></section>
 </main>
 <Tabs />
 {/if}
